@@ -1,7 +1,6 @@
 .venv/
 __pycache__/
 config.json
-CLAUDE.md
 tinytuya.json
 devices.json
 tuya-raw.json
