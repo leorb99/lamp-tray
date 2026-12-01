@@ -1,9 +1,31 @@
-from lamp_tray.state import COOL, OFF_COLOR, WARM, LampState, display_color, scaled_rgb
+from pytest import approx
+
+from lamp_tray.state import (
+    COOL,
+    OFF_COLOR,
+    WARM,
+    LampState,
+    color_hsv,
+    display_color,
+    full_brightness,
+)
 
 
-def test_scaled_rgb_aplica_o_brilho():
-    assert scaled_rgb(LampState(rgb=(0, 60, 255), level=50)) == (0, 30, 128)
-    assert scaled_rgb(LampState(rgb=(10, 20, 30), level=100)) == (10, 20, 30)
+def test_color_hsv_usa_o_level_como_brilho():
+    h, s, v = color_hsv(LampState(rgb=(255, 0, 0), level=50))
+    assert (h, s, v) == approx((0, 1, 0.5))
+
+
+def test_color_hsv_mantem_a_saturacao_em_qualquer_brilho():
+    _, s_cheio, _ = color_hsv(LampState(rgb=(0, 60, 255), level=100))
+    _, s_baixo, _ = color_hsv(LampState(rgb=(0, 60, 255), level=10))
+    assert s_baixo == s_cheio == approx(1)
+
+
+def test_full_brightness_leva_a_cor_ao_brilho_maximo():
+    assert full_brightness((128, 0, 0)) == (255, 0, 0)
+    assert full_brightness((0, 30, 128)) == (0, 60, 255)
+    assert full_brightness((0, 0, 0)) == (255, 255, 255)
 
 
 def test_icone_cinza_quando_desligada_ou_desconhecida():
