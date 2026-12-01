@@ -13,7 +13,13 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/lamp-tray            # or: .venv/bin/python -m lamp_tray
 .venv/bin/lamp-tray --fake     # no lamp/config needed: FakeLamp logs each command
 .venv/bin/lamp-tray --debug    # verbose logs (every command sent)
+
+.venv/bin/pytest                                   # tests (no Qt, no lamp)
+.venv/bin/pytest tests/test_controller.py -k cor   # a single test
+.venv/bin/ruff check . && .venv/bin/ruff format .  # lint + format (CI runs both, plus pytest)
 ```
+
+The tests use the `FakeLamp` + `Runner` fixtures from `tests/conftest.py`. `sent(controller)` waits for queued commands and returns the recorded calls.
 
 The app needs `~/.config/lampada/config.json` (outside the repo, contains the device's `local_key` secret; `--config` overrides the path):
 
