@@ -33,10 +33,10 @@ The app needs `~/.config/lampada/config.json` (outside the repo, contains the de
 
 Only `tray.py` and `__main__.py` import Qt. Everything else is plain Python and can be tested with `FakeLamp`.
 
-- **`state.py`**: `LampState` dataclass (`on`, `mode` = `"white"`/`"color"`, `temp` 0–100, `rgb`, `level` %) plus the color math (`scaled_rgb`, `display_color` for the icon).
+- **`state.py`**: `LampState` dataclass (`on`, `mode` = `"white"`/`"color"`, `temp` 0–100, `rgb`, `level` %) plus the color math. `rgb` is always stored at full brightness (`full_brightness`); `color_hsv` combines its hue and saturation with `level` as V for `set_hsv`, so colors stay saturated when dimmed. `display_color` gives the icon color.
 - **`controller.py`**: `LampController` holds the state. Each action (`toggle`, `set_white`, `set_color`, `set_level`) updates it and calls `push()`, which sends the whole state (power plus color or white temperature plus brightness) and then calls `on_change` (the tray's `refresh`).
 - **`device.py`**: `open_lamp()` builds the `tinytuya.BulbDevice`. `FakeLamp` accepts any method, records it in `.calls` and logs it. `Runner.submit(method, ...)` runs device methods on a single-worker thread, so commands stay in order and the UI never blocks. Errors are only logged. Don't touch Qt objects from inside `Runner` jobs.
 - **`tray.py`**: `Tray` (a `QSystemTrayIcon`) builds the menu and redraws the icon. A left click toggles the power.
 - **`__main__.py`**: `main()` parses arguments, sets up logging and wires everything together. Nothing runs at import time.
 
-The state is local and never read back from the device yet (Roadmap Phase 1). `state.on` starts as `None`, so the first action always sends `turn_on`. Brightness in color mode scales the RGB values.
+The state is local and never read back from the device yet (Roadmap Phase 1). `state.on` starts as `None`, so the first action always sends `turn_on`.

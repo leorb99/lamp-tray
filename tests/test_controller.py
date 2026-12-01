@@ -23,14 +23,21 @@ def test_toggle_desliga_quando_ligada(runner):
     assert c.state.on is False
 
 
-def test_cor_com_brilho_escala_o_rgb(runner):
+def test_cor_envia_hsv_com_o_brilho_no_v(runner):
     c = LampController(runner, state=LampState(on=True))
-    c.set_color((0, 60, 255))
+    c.set_color((255, 0, 0))
     c.set_level(50)
     assert sent(c) == [
-        ("set_colour", (0, 60, 255), {}),
-        ("set_colour", (0, 30, 128), {}),
+        ("set_hsv", (0.0, 1.0, 1.0), {}),
+        ("set_hsv", (0.0, 1.0, 0.5), {}),
     ]
+
+
+def test_cor_escolhida_e_guardada_no_brilho_maximo(runner):
+    c = LampController(runner, state=LampState(on=True, level=30))
+    c.set_color((128, 0, 0))
+    assert c.state.rgb == (255, 0, 0)
+    assert sent(c) == [("set_hsv", (0.0, 1.0, 0.3), {})]
 
 
 def test_branco_usa_temperatura_e_brilho(runner):

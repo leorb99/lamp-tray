@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from .device import Runner
-from .state import RGB, LampState, scaled_rgb
+from .state import RGB, LampState, color_hsv, full_brightness
 
 
 class LampController:
@@ -26,7 +26,7 @@ class LampController:
         if s.mode == "white":
             self.runner.submit("set_white_percentage", brightness=s.level, colourtemp=s.temp)
         else:
-            self.runner.submit("set_colour", *scaled_rgb(s))
+            self.runner.submit("set_hsv", *color_hsv(s))
         self.on_change()
 
     def toggle(self) -> None:
@@ -44,7 +44,7 @@ class LampController:
 
     def set_color(self, rgb: RGB) -> None:
         self.state.mode = "color"
-        self.state.rgb = rgb
+        self.state.rgb = full_brightness(rgb)
         self.push()
 
     def set_level(self, level: int) -> None:
