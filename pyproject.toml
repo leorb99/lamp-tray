@@ -23,3 +23,7 @@ lamp-tray = "lamp_tray.__main__:main"
 
 [tool.setuptools]
 packages = ["lamp_tray"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
