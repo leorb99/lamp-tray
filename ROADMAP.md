@@ -9,7 +9,7 @@
 - Segredos (`config.json`, arquivos do wizard) nunca entram no repositório.
 - O `CLAUDE.md` é atualizado quando a arquitetura muda.
 
-## Fase 0: Fundação
+## Fase 0: Fundação ✅
 
 Vem antes das funcionalidades, porque hoje o `lamp.py` faz tudo quando é importado e não dá para testá-lo.
 
@@ -25,7 +25,7 @@ Vem antes das funcionalidades, porque hoje o `lamp.py` faz tudo quando é import
 4. **Testes (pytest)** para o estado, as contas de cor e os comandos enviados (usando um `FakeLamp` que grava as chamadas).
 5. **ruff** (lint + formatação) e **GitHub Actions** rodando ruff + pytest em cada PR.
 
-## Fase 1: Sincronizar com a lâmpada real
+## Fase 1: Sincronizar com a lâmpada real ✅
 
 Os DPS são os códigos numerados que a lâmpada usa para expor cada função (dados do `devices.json`):
 
@@ -40,7 +40,7 @@ Os DPS são os códigos numerados que a lâmpada usa para expor cada função (d
 | 26 | timer para desligar | segundos |
 
 1. **Ler o estado ao abrir o app** (`status()`) e preencher o `state`. Isso elimina o estado inicial "desconhecido".
-2. **Sincronização contínua**: uma conexão persistente que acompanha as mudanças, ou uma consulta a cada ~30 s. A atualização é entregue à interface por um signal do Qt, nunca mexendo no Qt a partir da thread de rede.
+2. **Sincronização contínua**: uma consulta a cada 15 s. A atualização é entregue à interface por um signal do Qt, nunca mexendo no Qt a partir da thread de rede.
 3. **Lâmpada offline**: ícone e tooltip indicam "sem conexão", com tentativas de reconexão com espera crescente (backoff).
 4. **Brilho em modo cor pelo V do HSV** (DPS 24), em vez de escalar o RGB. Assim as cores não perdem saturação.
 

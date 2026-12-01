@@ -1,13 +1,14 @@
 """Ícone e menu da bandeja (Qt)."""
 
+import contextlib
 from functools import partial
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QColorDialog, QMenu, QSystemTrayIcon
 
 from .controller import LampController
-from .state import display_color
+from .state import OFF_COLOR, display_color
 
 COLORS = {
     "Vermelho": (255, 0, 0),
@@ -21,18 +22,31 @@ COLORS = {
 }
 WHITES = {"Branco quente": 0, "Branco neutro": 50, "Branco frio": 100}
 LEVELS = (10, 25, 50, 75, 100)
+TITLE = "Lâmpada Positivo"
 
 
-def make_icon(rgb) -> QIcon:
+def make_icon(rgb, offline: bool = False) -> QIcon:
+    """Círculo cheio na cor da lâmpada; offline, só o contorno cinza."""
     pm = QPixmap(64, 64)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(*rgb))
-    p.drawEllipse(6, 6, 52, 52)
+    if offline:
+        p.setPen(QPen(QColor(*OFF_COLOR), 6))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawEllipse(9, 9, 46, 46)
+    else:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(*rgb))
+        p.drawEllipse(6, 6, 52, 52)
     p.end()
     return QIcon(pm)
+
+
+class _StatusBridge(QObject):
+    """Leva as respostas de status da thread do Runner para a thread da UI."""
+
+    received = pyqtSignal(int, object)
 
 
 class Tray(QSystemTrayIcon):
@@ -40,10 +54,16 @@ class Tray(QSystemTrayIcon):
         super().__init__()
         self.controller = controller
         controller.on_change = self.refresh
-        self.setToolTip("Lâmpada Positivo")
         self.setContextMenu(self._build_menu(on_quit))
         self.activated.connect(self._on_activated)
+
+        self._bridge = _StatusBridge()
+        self._bridge.received.connect(self._on_status)
+        self._poll_timer = QTimer(singleShot=True)
+        self._poll_timer.timeout.connect(self._poll)
+
         self.refresh()
+        self._poll()
 
     def _build_menu(self, on_quit) -> QMenu:
         c = self.controller
@@ -79,8 +99,24 @@ class Tray(QSystemTrayIcon):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
             self.controller.toggle()
 
+    def _poll(self) -> None:
+        self.controller.request_status(self._deliver)
+
+    def _deliver(self, generation: int, response: object) -> None:
+        # roda na thread do Runner: só emite o signal.
+        # RuntimeError = o app já fechou e o objeto do Qt foi destruído
+        with contextlib.suppress(RuntimeError):
+            self._bridge.received.emit(generation, response)
+
+    def _on_status(self, generation: int, response: object) -> None:
+        self.controller.apply_status(generation, response)
+        self._poll_timer.start(round(self.controller.next_poll_delay() * 1000))
+
     def refresh(self) -> None:
-        self.setIcon(make_icon(display_color(self.controller.state)))
+        state = self.controller.state
+        offline = state.online is False
+        self.setIcon(make_icon(display_color(state), offline=offline))
+        self.setToolTip(f"{TITLE} (sem conexão)" if offline else TITLE)
 
 
 def _add(menu: QMenu, text: str, fn) -> None:

@@ -33,10 +33,15 @@ The app needs `~/.config/lampada/config.json` (outside the repo, contains the de
 
 Only `tray.py` and `__main__.py` import Qt. Everything else is plain Python and can be tested with `FakeLamp`.
 
-- **`state.py`**: `LampState` dataclass (`on`, `mode` = `"white"`/`"color"`, `temp` 0–100, `rgb`, `level` %) plus the color math. `rgb` is always stored at full brightness (`full_brightness`); `color_hsv` combines its hue and saturation with `level` as V for `set_hsv`, so colors stay saturated when dimmed. `display_color` gives the icon color.
-- **`controller.py`**: `LampController` holds the state. Each action (`toggle`, `set_white`, `set_color`, `set_level`) updates it and calls `push()`, which sends the whole state (power plus color or white temperature plus brightness) and then calls `on_change` (the tray's `refresh`).
-- **`device.py`**: `open_lamp()` builds the `tinytuya.BulbDevice`. `FakeLamp` accepts any method, records it in `.calls` and logs it. `Runner.submit(method, ...)` runs device methods on a single-worker thread, so commands stay in order and the UI never blocks. Errors are only logged. Don't touch Qt objects from inside `Runner` jobs.
-- **`tray.py`**: `Tray` (a `QSystemTrayIcon`) builds the menu and redraws the icon. A left click toggles the power.
+- **`state.py`**: `LampState` dataclass (`on`, `online`, `mode` = `"white"`/`"color"`/`"scene"`, `temp` 0–100, `rgb`, `level` %) plus the color math. `rgb` is always stored at full brightness (`full_brightness`); `color_hsv` combines its hue and saturation with `level` as V for `set_hsv`, so colors stay saturated when dimmed. `apply_dps` reads the lamp's raw DPS (20 power, 21 mode, 22 white brightness 10–1000, 23 temp 0–1000, 24 colour `hhhhssssvvvv`) into the state. `display_color` gives the icon color.
+- **`controller.py`**: `LampController` holds the state.
+  - Each action (`toggle`, `set_white`, `set_color`, `set_level`) updates the state and calls `push()`, which sends the whole state (power plus color or white temperature plus brightness) and then calls `on_change` (the tray's `refresh`).
+  - Sync: `request_status(deliver)` queues a `status` read, and `apply_status` applies the reply. Every local action bumps `_generation`, and a reply requested before the latest action only updates `online`, never the state, so it can't undo what the user just did. `next_poll_delay()` returns `POLL_INTERVAL` while online and an exponential backoff while offline.
+- **`device.py`**:
+  - `open_lamp()` builds the `tinytuya.BulbDevice`, with limited retries so an offline lamp fails in about 7 s instead of 35 s and doesn't block the queue.
+  - `FakeLamp` accepts any method, records it in `.calls`, logs it, and keeps fake `dps` so `status()` reflects the commands it received.
+  - `Runner` runs device methods on a single-worker thread, so commands and status reads stay in order and the UI never blocks. `submit()` logs errors as ERROR. `query()` logs them only as DEBUG, for polling. Don't touch Qt objects from inside `Runner` jobs.
+- **`tray.py`**: `Tray` (a `QSystemTrayIcon`) builds the menu and redraws the icon (a gray outline with a "sem conexão" tooltip when offline). A left click toggles the power. A single-shot `QTimer` drives the polling. Status replies arrive on the Runner thread and are relayed to the UI thread through a `pyqtSignal` (`_StatusBridge`) before `apply_status` runs.
 - **`__main__.py`**: `main()` parses arguments, sets up logging and wires everything together. Nothing runs at import time.
 
-The state is local and never read back from the device yet (Roadmap Phase 1). `state.on` starts as `None`, so the first action always sends `turn_on`.
+`state.on` and `state.online` start as `None` (unknown) until the first status reply. Tests for the sync logic use a synchronous `SyncRunner` (in `tests/test_sync.py`) instead of threads.
