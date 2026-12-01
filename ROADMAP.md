@@ -40,7 +40,7 @@ Os DPS são os códigos numerados que a lâmpada usa para expor cada função (d
 | 26 | timer para desligar | segundos |
 
 1. **Ler o estado ao abrir o app** (`status()`) e preencher o `state`. Isso elimina o estado inicial "desconhecido".
-2. **Sincronização contínua**: uma consulta a cada 15 s. A atualização é entregue à interface por um signal do Qt, nunca mexendo no Qt a partir da thread de rede.
+2. **Sincronização contínua**: uma consulta a cada 5 s (a atualização instantânea está na Fase 3). A atualização é entregue à interface por um signal do Qt, nunca mexendo no Qt a partir da thread de rede.
 3. **Lâmpada offline**: ícone e tooltip indicam "sem conexão", com tentativas de reconexão com espera crescente (backoff).
 4. **Brilho em modo cor pelo V do HSV** (DPS 24), em vez de escalar o RGB. Assim as cores não perdem saturação.
 
@@ -53,6 +53,7 @@ Os DPS são os códigos numerados que a lâmpada usa para expor cada função (d
 
 ## Fase 3: Extras
 
-1. Timer para desligar usando o countdown nativo (DPS 26). Funciona mesmo com o app fechado.
-2. Cenas do usuário (cor + brilho) salvas em `~/.config/lampada/`.
-3. Cenas nativas da lâmpada (DPS 25), se valer a pena.
+1. **Atualização instantânea**: manter a conexão local aberta para a lâmpada avisar cada mudança (como o `tinytuya monitor`), com heartbeat e reconexão automática. Os comandos passam pela mesma conexão, porque algumas lâmpadas aceitam só uma conexão local. A consulta periódica continua como reserva quando a conexão cair.
+2. Timer para desligar usando o countdown nativo (DPS 26). Funciona mesmo com o app fechado.
+3. Cenas do usuário (cor + brilho) salvas em `~/.config/lampada/`.
+4. Cenas nativas da lâmpada (DPS 25), se valer a pena.

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from .device import Runner
 from .state import RGB, LampState, apply_dps, color_hsv, full_brightness
 
-POLL_INTERVAL = 15  # segundos entre leituras com a lâmpada online
+POLL_INTERVAL = 5  # segundos entre leituras com a lâmpada online
 RETRY_MIN = 5  # espera após a primeira falha; dobra a cada falha seguinte
 RETRY_MAX = 60
 
