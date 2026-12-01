@@ -4,30 +4,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Single-file PyQt6 system-tray app (`lamp.py`) that controls a Positivo RGB smart lamp (a Tuya device) over the local network via `tinytuya`. The UI strings and comments are in Brazilian Portuguese. Keep them that way.
+PyQt6 system-tray app (package `lamp_tray/`) that controls a Positivo RGB smart lamp (a Tuya device) over the local network via `tinytuya`. The UI strings, comments, log messages and commit messages are in Brazilian Portuguese. Keep them that way. `ROADMAP.md` has the development plan and the workflow (one branch + PR per item, merge only with green CI).
 
-## Running
+## Commands
 
 ```sh
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python lamp.py
-.venv/bin/python lamp.py --fake   # no lamp/config needed: FakeLamp logs each command to stderr
+python -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/lamp-tray            # or: .venv/bin/python -m lamp_tray
+.venv/bin/lamp-tray --fake     # no lamp/config needed: FakeLamp logs each command
+.venv/bin/lamp-tray --debug    # verbose logs (every command sent)
 ```
 
-The app needs `~/.config/lampada/config.json` (git-ignored, contains the device's `local_key` secret):
+The app needs `~/.config/lampada/config.json` (outside the repo, contains the device's `local_key` secret; `--config` overrides the path):
 
 ```json
-{"dev_id": "...", "ip": "192.168.0.50", "local_key": "...", "version": 3.3}
+{"dev_id": "...", "ip": "192.168.0.173", "local_key": "...", "version": 3.5}
 ```
 
-There are no tests, linter config, or build step. On GNOME the tray icon needs the AppIndicator extension.
+`devices.json`, `tinytuya.json`, `tuya-raw.json` and `snapshot.json` are tinytuya wizard output with secrets. They are git-ignored; never commit them. On GNOME the tray icon needs the AppIndicator extension.
 
 ## Architecture
 
-- **Module-level script, not importable.** Loading the config, connecting to the lamp, building the `QApplication` and starting the event loop all run at import time. Importing `lamp.py` (for example from a test) starts the app and exits if the config is missing.
-- **Local state, never read back from the device.** The global `state` dict (`on`, `mode` = `"white"`/`"color"`, `temp`, `rgb`, `level`) is the source of truth. If the lamp is changed from the phone app, the tray icon goes out of sync. `state["on"]` starts as `None` (unknown), so the first action always sends `turn_on`.
-- **Command flow:** each menu action updates `state` and calls `push()`. `push()` sends the whole current state (power plus color or white temperature plus brightness) and then calls `refresh()` to redraw the icon.
-- **Brightness in color mode** is done by scaling the RGB values by `level/100` before `set_colour`. White mode uses `set_white_percentage(brightness, colourtemp)`.
-- **Threading:** every `tinytuya` call goes through `run()`, which submits it to a single-worker `ThreadPoolExecutor`. This keeps commands in order and keeps the UI thread free. Errors (exceptions or `{"Error": ...}` dicts) are only printed to stderr. Don't touch Qt objects from inside `run()` jobs.
-- **Icon:** `make_icon()` draws a filled circle in `current_color()`. That is gray when off, the RGB value in color mode, or an interpolation from warm to cool for white temperatures.
-- A left click on the tray icon (`ActivationReason.Trigger`) toggles the power.
+Only `tray.py` and `__main__.py` import Qt. Everything else is plain Python and can be tested with `FakeLamp`.
+
+- **`state.py`**: `LampState` dataclass (`on`, `mode` = `"white"`/`"color"`, `temp` 0–100, `rgb`, `level` %) plus the color math (`scaled_rgb`, `display_color` for the icon).
+- **`controller.py`**: `LampController` holds the state. Each action (`toggle`, `set_white`, `set_color`, `set_level`) updates it and calls `push()`, which sends the whole state (power plus color or white temperature plus brightness) and then calls `on_change` (the tray's `refresh`).
+- **`device.py`**: `open_lamp()` builds the `tinytuya.BulbDevice`. `FakeLamp` accepts any method, records it in `.calls` and logs it. `Runner.submit(method, ...)` runs device methods on a single-worker thread, so commands stay in order and the UI never blocks. Errors are only logged. Don't touch Qt objects from inside `Runner` jobs.
+- **`tray.py`**: `Tray` (a `QSystemTrayIcon`) builds the menu and redraws the icon. A left click toggles the power.
+- **`__main__.py`**: `main()` parses arguments, sets up logging and wires everything together. Nothing runs at import time.
+
+The state is local and never read back from the device yet (Roadmap Phase 1). `state.on` starts as `None`, so the first action always sends `turn_on`. Brightness in color mode scales the RGB values.
