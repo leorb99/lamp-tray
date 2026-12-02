@@ -4,25 +4,12 @@ import contextlib
 from functools import partial
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QColorDialog, QMenu, QSystemTrayIcon
 
 from .controller import LampController
+from .presets import COLORS, LEVELS, WHITES, current_color, current_white, describe
 from .state import OFF_COLOR, display_color
-
-COLORS = {
-    "Vermelho": (255, 0, 0),
-    "Laranja": (255, 110, 0),
-    "Amarelo": (255, 220, 0),
-    "Verde": (0, 255, 0),
-    "Ciano": (0, 220, 255),
-    "Azul": (0, 60, 255),
-    "Roxo": (150, 0, 255),
-    "Rosa": (255, 60, 160),
-}
-WHITES = {"Branco quente": 0, "Branco neutro": 50, "Branco frio": 100}
-LEVELS = (10, 25, 50, 75, 100)
-TITLE = "Lâmpada Positivo"
 
 
 def make_icon(rgb, offline: bool = False) -> QIcon:
@@ -69,22 +56,28 @@ class Tray(QSystemTrayIcon):
         c = self.controller
         # o menu precisa de um dono no Python, senão é coletado
         self._menu = menu = QMenu()
-        _add(menu, "Ligar / Desligar", c.toggle)
+        self._toggle_action = _add(menu, "Ligar", c.toggle)
         menu.addSeparator()
 
         whites = menu.addMenu("Branco")
-        for name, temp in WHITES.items():
-            _add(whites, name, partial(c.set_white, temp))
+        self._white_actions = {
+            name: _add(whites, name, partial(c.set_white, temp), checkable=True)
+            for name, temp in WHITES.items()
+        }
 
         colors = menu.addMenu("Cores")
-        for name, rgb in COLORS.items():
-            _add(colors, name, partial(c.set_color, rgb))
+        self._color_actions = {
+            name: _add(colors, name, partial(c.set_color, rgb), checkable=True)
+            for name, rgb in COLORS.items()
+        }
         colors.addSeparator()
         _add(colors, "Escolher cor…", self._pick_color)
 
         levels = menu.addMenu("Brilho")
-        for level in LEVELS:
-            _add(levels, f"{level}%", partial(c.set_level, level))
+        self._level_actions = {
+            level: _add(levels, f"{level}%", partial(c.set_level, level), checkable=True)
+            for level in LEVELS
+        }
 
         menu.addSeparator()
         _add(menu, "Sair", on_quit)
@@ -114,11 +107,24 @@ class Tray(QSystemTrayIcon):
 
     def refresh(self) -> None:
         state = self.controller.state
-        offline = state.online is False
-        self.setIcon(make_icon(display_color(state), offline=offline))
-        self.setToolTip(f"{TITLE} (sem conexão)" if offline else TITLE)
+        self.setIcon(make_icon(display_color(state), offline=state.online is False))
+        self.setToolTip(describe(state))
+
+        self._toggle_action.setText("Desligar" if state.on else "Ligar")
+        # sem marcação com a lâmpada desligada: o menu mostra o que está aceso
+        lit = bool(state.on)
+        white, color = current_white(state), current_color(state)
+        for name, action in self._white_actions.items():
+            action.setChecked(lit and name == white)
+        for name, action in self._color_actions.items():
+            action.setChecked(lit and name == color)
+        for level, action in self._level_actions.items():
+            action.setChecked(lit and state.mode != "scene" and level == state.level)
 
 
-def _add(menu: QMenu, text: str, fn) -> None:
+def _add(menu: QMenu, text: str, fn, checkable: bool = False) -> QAction:
     action = menu.addAction(text)
+    action.setCheckable(checkable)
+    # o clique alterna a marcação sozinho; o refresh() chamado pela ação a corrige pelo estado
     action.triggered.connect(lambda _checked=False: fn())
+    return action
