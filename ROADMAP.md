@@ -44,12 +44,14 @@ Os DPS são os códigos numerados que a lâmpada usa para expor cada função (d
 3. **Lâmpada offline**: ícone e tooltip indicam "sem conexão", com tentativas de reconexão com espera crescente (backoff).
 4. **Brilho em modo cor pelo V do HSV** (DPS 24), em vez de escalar o RGB. Assim as cores não perdem saturação.
 
-## Fase 2: Usabilidade
+## Fase 2: Usabilidade ✅ (menos o item 1)
 
-1. Rolagem do mouse sobre o ícone ajusta o brilho, em passos de 10%, com debounce para não inundar a lâmpada de comandos.
+1. Rolagem do mouse para o brilho: feita na janelinha (rolar em qualquer ponto dela). No ícone em si não dá com o `QSystemTrayIcon`: o Plasma envia a rolagem (StatusNotifierItem `Scroll`), mas o Qt a descarta. Exigiria implementar o ícone da bandeja por conta própria via D-Bus.
 2. Marcar no menu a cor, o branco e o brilho atuais.
 3. Tooltip com o estado atual ("Azul · 50%").
-4. Abrir junto com o sistema: arquivo `.desktop` em `~/.config/autostart`, com uma opção no menu para ativar.
+4. Abrir junto com o sistema: arquivo `.desktop` em `~/.config/autostart`, sempre ativo, sem opção na interface. O app recria o arquivo a cada início (exceto com `--fake`).
+5. Janelinha ao clicar no ícone, com ligar/desligar, brilho (slider + rolagem), brancos e cores. No KDE/Wayland, um script do KWin a posiciona junto ao ícone. O brilho saiu do menu.
+6. Clique do meio (ou toque com 3 dedos no touchpad) liga/desliga.
 
 ## Fase 3: Extras
 
