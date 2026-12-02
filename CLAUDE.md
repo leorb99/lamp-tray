@@ -14,8 +14,8 @@ python3 -m venv --system-site-packages .venv && .venv/bin/pip install -e '.[dev]
 .venv/bin/lamp-tray --fake     # no lamp/config needed: FakeLamp logs each command
 .venv/bin/lamp-tray --debug    # verbose logs (every command sent)
 
-.venv/bin/pytest                                   # tests (no Qt, no lamp)
-.venv/bin/pytest tests/test_controller.py -k cor   # a single test
+.venv/bin/python -m pytest                         # tests (pytest may come from the system, so call it as a module)
+.venv/bin/python -m pytest tests/test_controller.py -k cor   # a single test
 .venv/bin/ruff check . && .venv/bin/ruff format .  # lint + format (CI runs both, plus pytest)
 ```
 
