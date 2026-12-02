@@ -44,9 +44,9 @@ Os DPS são os códigos numerados que a lâmpada usa para expor cada função (d
 3. **Lâmpada offline**: ícone e tooltip indicam "sem conexão", com tentativas de reconexão com espera crescente (backoff).
 4. **Brilho em modo cor pelo V do HSV** (DPS 24), em vez de escalar o RGB. Assim as cores não perdem saturação.
 
-## Fase 2: Usabilidade
+## Fase 2: Usabilidade ✅ (menos o item 1)
 
-1. Rolagem do mouse sobre o ícone ajusta o brilho, em passos de 10%, com debounce para não inundar a lâmpada de comandos.
+1. ~~Rolagem do mouse sobre o ícone ajusta o brilho~~: o `QSystemTrayIcon` do Qt não expõe a rolagem (no Linux, o protocolo StatusNotifierItem envia o evento, mas o Qt o descarta). Exigiria implementar o protocolo da bandeja por conta própria, via D-Bus.
 2. Marcar no menu a cor, o branco e o brilho atuais.
 3. Tooltip com o estado atual ("Azul · 50%").
 4. Abrir junto com o sistema: arquivo `.desktop` em `~/.config/autostart`, com uma opção no menu para ativar.
