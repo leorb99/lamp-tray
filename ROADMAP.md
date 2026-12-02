@@ -46,10 +46,12 @@ Os DPS são os códigos numerados que a lâmpada usa para expor cada função (d
 
 ## Fase 2: Usabilidade ✅ (menos o item 1)
 
-1. ~~Rolagem do mouse sobre o ícone ajusta o brilho~~: o `QSystemTrayIcon` do Qt não expõe a rolagem (no Linux, o protocolo StatusNotifierItem envia o evento, mas o Qt o descarta). Exigiria implementar o protocolo da bandeja por conta própria, via D-Bus.
+1. Rolagem do mouse para o brilho: feita na janelinha (rolar em qualquer ponto dela). No ícone em si não dá com o `QSystemTrayIcon`: o Plasma envia a rolagem (StatusNotifierItem `Scroll`), mas o Qt a descarta. Exigiria implementar o ícone da bandeja por conta própria via D-Bus.
 2. Marcar no menu a cor, o branco e o brilho atuais.
 3. Tooltip com o estado atual ("Azul · 50%").
-4. Abrir junto com o sistema: arquivo `.desktop` em `~/.config/autostart`, com uma opção no menu para ativar.
+4. Abrir junto com o sistema: arquivo `.desktop` em `~/.config/autostart`, sempre ativo, sem opção na interface. O app recria o arquivo a cada início (exceto com `--fake`).
+5. Janelinha ao clicar no ícone, com ligar/desligar, brilho (slider + rolagem), brancos e cores. No KDE/Wayland, um script do KWin a posiciona junto ao ícone. O brilho saiu do menu.
+6. Clique do meio (ou toque com 3 dedos no touchpad) liga/desliga.
 
 ## Fase 3: Extras
 
