@@ -1,15 +1,19 @@
 """Ícone e menu da bandeja (Qt)."""
 
 import contextlib
+import logging
 from functools import partial
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QColorDialog, QMenu, QSystemTrayIcon
 
+from . import autostart
 from .controller import LampController
 from .presets import COLORS, LEVELS, WHITES, current_color, current_white, describe
 from .state import OFF_COLOR, display_color
+
+log = logging.getLogger(__name__)
 
 
 def make_icon(rgb, offline: bool = False) -> QIcon:
@@ -80,8 +84,18 @@ class Tray(QSystemTrayIcon):
         }
 
         menu.addSeparator()
+        self._autostart_action = _add(
+            menu, "Abrir ao iniciar a sessão", self._toggle_autostart, checkable=True
+        )
         _add(menu, "Sair", on_quit)
         return menu
+
+    def _toggle_autostart(self) -> None:
+        try:
+            autostart.set_enabled(not autostart.is_enabled())
+        except OSError:
+            log.exception("não foi possível alterar o início automático")
+        self.refresh()
 
     def _pick_color(self) -> None:
         color = QColorDialog.getColor(QColor(*self.controller.state.rgb), None, "Escolher cor")
@@ -111,6 +125,7 @@ class Tray(QSystemTrayIcon):
         self.setToolTip(describe(state))
 
         self._toggle_action.setText("Desligar" if state.on else "Ligar")
+        self._autostart_action.setChecked(autostart.is_enabled())
         # sem marcação com a lâmpada desligada: o menu mostra o que está aceso
         lit = bool(state.on)
         white, color = current_white(state), current_color(state)
