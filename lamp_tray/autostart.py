@@ -1,4 +1,7 @@
-"""Abrir o app junto com a sessão: um .desktop em ~/.config/autostart (padrão XDG)."""
+"""Abrir o app junto com a sessão: um .desktop em ~/.config/autostart (padrão XDG).
+
+O app sempre abre com a sessão: `ensure()` roda a cada início e mantém o arquivo em dia.
+"""
 
 import os
 import sys
@@ -60,3 +63,16 @@ def disable() -> None:
 
 def set_enabled(enabled: bool) -> None:
     enable() if enabled else disable()
+
+
+def ensure() -> bool:
+    """Cria o .desktop ou atualiza o comando (por exemplo, se o venv mudou). True se escreveu."""
+    path = desktop_file()
+    wanted = desktop_entry(command())
+    try:
+        if path.read_text() == wanted:
+            return False
+    except (OSError, UnicodeDecodeError):
+        pass
+    enable()
+    return True

@@ -45,3 +45,13 @@ def test_porcento_e_escapado_no_exec():
     assert "Exec=/a/100%%/python -m lamp_tray\n" in autostart.desktop_entry(
         ["/a/100%/python", "-m", "lamp_tray"]
     )
+
+
+def test_ensure_cria_e_depois_so_reescreve_se_o_comando_mudou(config_home, monkeypatch):
+    assert autostart.ensure()
+    assert autostart.is_enabled()
+    assert not autostart.ensure()  # já está em dia
+
+    monkeypatch.setattr(autostart.sys, "executable", "/outro/venv/bin/python")
+    assert autostart.ensure()
+    assert "Exec=/outro/venv/bin/python -m lamp_tray\n" in autostart.desktop_file().read_text()
