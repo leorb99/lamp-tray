@@ -2,18 +2,21 @@
 
 import contextlib
 import logging
+import time
 from functools import partial
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QColorDialog, QMenu, QSystemTrayIcon
 
-from . import autostart
 from .controller import LampController
-from .presets import COLORS, LEVELS, WHITES, current_color, current_white, describe
+from .overlay import Overlay
+from .presets import COLORS, WHITES, current_color, current_white, describe
 from .state import OFF_COLOR, display_color
 
 log = logging.getLogger(__name__)
+
+REOPEN_GUARD = 0.3  # segundos
 
 
 def make_icon(rgb, offline: bool = False) -> QIcon:
@@ -44,6 +47,10 @@ class Tray(QSystemTrayIcon):
     def __init__(self, controller: LampController, on_quit):
         super().__init__()
         self.controller = controller
+        self._on_quit = on_quit
+        self._overlay: Overlay | None = None
+        self._overlay_closed_at = 0.0
+        self._closing: set[Overlay] = set()
         controller.on_change = self.refresh
         self.setContextMenu(self._build_menu(on_quit))
         self.activated.connect(self._on_activated)
@@ -77,25 +84,9 @@ class Tray(QSystemTrayIcon):
         colors.addSeparator()
         _add(colors, "Escolher cor…", self._pick_color)
 
-        levels = menu.addMenu("Brilho")
-        self._level_actions = {
-            level: _add(levels, f"{level}%", partial(c.set_level, level), checkable=True)
-            for level in LEVELS
-        }
-
         menu.addSeparator()
-        self._autostart_action = _add(
-            menu, "Abrir ao iniciar a sessão", self._toggle_autostart, checkable=True
-        )
         _add(menu, "Sair", on_quit)
         return menu
-
-    def _toggle_autostart(self) -> None:
-        try:
-            autostart.set_enabled(not autostart.is_enabled())
-        except OSError:
-            log.exception("não foi possível alterar o início automático")
-        self.refresh()
 
     def _pick_color(self) -> None:
         color = QColorDialog.getColor(QColor(*self.controller.state.rgb), None, "Escolher cor")
@@ -103,8 +94,36 @@ class Tray(QSystemTrayIcon):
             self.controller.set_color((color.red(), color.green(), color.blue()))
 
     def _on_activated(self, reason) -> None:
+        log.debug("clique no ícone: %s", reason)
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.toggle_overlay()
+        elif reason == QSystemTrayIcon.ActivationReason.MiddleClick:
+            # rodinha do mouse ou toque com 3 dedos no touchpad
             self.controller.toggle()
+
+    def toggle_overlay(self) -> None:
+        if self._overlay is not None:
+            self._overlay.close()
+            return
+        # clicar no ícone com a janela aberta tira o foco dela, que fecha sozinha logo antes
+        # deste clique chegar; sem isso, o mesmo clique a reabriria
+        if time.monotonic() - self._overlay_closed_at < REOPEN_GUARD:
+            return
+        self._overlay = Overlay(self.controller, self._on_quit)
+        self._overlay.closed.connect(self._on_overlay_closed)
+        self._overlay.show()
+        self._overlay.activateWindow()
+        log.debug("janelinha aberta")
+
+    def _on_overlay_closed(self) -> None:
+        log.debug("janelinha fechada")
+        # mantém a referência até o Qt destruir a janela (WA_DeleteOnClose): soltar a última
+        # referência do Python aqui destruiria o objeto no meio do próprio closeEvent
+        closing = self._overlay
+        self._overlay = None
+        self._closing.add(closing)
+        closing.destroyed.connect(lambda: self._closing.discard(closing))
+        self._overlay_closed_at = time.monotonic()
 
     def _poll(self) -> None:
         self.controller.request_status(self._deliver)
@@ -125,7 +144,6 @@ class Tray(QSystemTrayIcon):
         self.setToolTip(describe(state))
 
         self._toggle_action.setText("Desligar" if state.on else "Ligar")
-        self._autostart_action.setChecked(autostart.is_enabled())
         # sem marcação com a lâmpada desligada: o menu mostra o que está aceso
         lit = bool(state.on)
         white, color = current_white(state), current_color(state)
@@ -133,8 +151,8 @@ class Tray(QSystemTrayIcon):
             action.setChecked(lit and name == white)
         for name, action in self._color_actions.items():
             action.setChecked(lit and name == color)
-        for level, action in self._level_actions.items():
-            action.setChecked(lit and state.mode != "scene" and level == state.level)
+        if self._overlay is not None:
+            self._overlay.sync()
 
 
 def _add(menu: QMenu, text: str, fn, checkable: bool = False) -> QAction:

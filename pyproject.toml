@@ -24,6 +24,9 @@ lamp-tray = "lamp_tray.__main__:main"
 [tool.setuptools]
 packages = ["lamp_tray"]
 
+[tool.setuptools.package-data]
+lamp_tray = ["*.js"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"

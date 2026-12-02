@@ -15,7 +15,6 @@ COLORS: dict[str, RGB] = {
     "Rosa": (255, 60, 160),
 }
 WHITES: dict[str, int] = {"Branco quente": 0, "Branco neutro": 50, "Branco frio": 100}
-LEVELS = (10, 25, 50, 75, 100)
 
 # a lâmpada guarda a cor em HSV com matiz inteiro; a cor lida de volta pode diferir um pouco
 COLOR_TOLERANCE = 4
@@ -38,18 +37,26 @@ def current_white(state: LampState) -> str | None:
     return next((name for name, temp in WHITES.items() if temp == state.temp), None)
 
 
-def describe(state: LampState) -> str:
-    """Texto da dica do ícone, por exemplo "Lâmpada Positivo: Azul · 50%"."""
+def status_text(state: LampState) -> str:
+    """Estado em poucas palavras, por exemplo "Azul · 50%". Vazio antes da primeira leitura."""
     if state.online is False:
-        return f"{TITLE} (sem conexão)"
+        return "sem conexão"
     if state.on is None:
-        return TITLE
+        return ""
     if not state.on:
-        return f"{TITLE}: desligada"
+        return "desligada"
     if state.mode == "scene":
-        return f"{TITLE}: cena"
+        return "cena"
     if state.mode == "color":
         name = current_color(state) or "Cor personalizada"
     else:
         name = current_white(state) or f"Branco ({state.temp}% frio)"
-    return f"{TITLE}: {name} · {state.level}%"
+    return f"{name} · {state.level}%"
+
+
+def describe(state: LampState) -> str:
+    """Texto da dica do ícone, por exemplo "Lâmpada Positivo: Azul · 50%"."""
+    text = status_text(state)
+    if state.online is False:
+        return f"{TITLE} ({text})"
+    return f"{TITLE}: {text}" if text else TITLE
